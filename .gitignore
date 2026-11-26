@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+.env*
+!.env.example
+*.key
+*.pem
+credentials/
+
+# Recordings & media
+recordings/
+voice_studio/recordings/
+*.mp3
+*.wav
+
+# Dependencies & runtime caches
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
