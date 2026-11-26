@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vayu Infra — Voice Qualification Console</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0284c7;
+      --ok: #10b981;
+      --warn: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #0b1120; }
+    h1 { font-size: 1rem; font-weight: 600; }
+    .badge { font-size: 0.78rem; padding: 0.25rem 0.65rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    main { flex: 1; max-width: 1200px; width: 100%; margin: 0 auto; padding: 1.25rem; display: grid; grid-template-columns: 280px 1fr 300px; gap: 1rem; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+    select, input[type="text"], input[type="password"] { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.5rem 0.65rem; border-radius: 6px; font-size: 0.85rem; }
+    button { padding: 0.5rem 0.85rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    button.start { background: var(--ok); border-color: var(--ok); color: #042f2e; }
+    button.stop { background: var(--warn); border-color: var(--warn); }
+    .lang-list { display: flex; flex-direction: column; gap: 0.4rem; }
+    .lang-item { text-align: left; display: flex; justify-content: space-between; }
+    .lang-item.active { border-color: var(--accent); background: rgba(2, 132, 199, 0.15); }
+    .transcript { flex: 1; min-height: 320px; max-height: 440px; overflow-y: auto; background: #0b1120; border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .msg { max-width: 85%; padding: 0.6rem 0.8rem; border-radius: 6px; font-size: 0.85rem; line-height: 1.4; }
+    .msg.agent { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
+    .msg.lead { align-self: flex-end; background: #0369a1; }
+    .msg-meta { font-size: 0.7rem; color: var(--muted); margin-bottom: 0.2rem; }
+    .msg.lead .msg-meta { color: #bae6fd; }
+    .row { display: flex; gap: 0.5rem; align-items: center; }
+    .attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .attr { background: var(--bg); border: 1px solid var(--border); padding: 0.45rem 0.6rem; border-radius: 6px; }
+    .attr-k { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+    .attr-v { font-size: 0.8rem; font-weight: 600; margin-top: 0.15rem; }
+    .pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .pill { font-size: 0.72rem; padding: 0.25rem 0.5rem; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Vayu Infra — Voice Qualification Console</h1>
+    <span class="badge" id="statusBadge">Checking API status...</span>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="label">Language</div>
+      <div class="lang-list" id="langList"></div>
+
+      <div class="label">Speaker (Bulbul v4-flash)</div>
+      <select id="speakerSelect">
+        <option value="simran_en_sales">simran_en_sales (en-IN)</option>
+        <option value="deven_en_conversation">deven_en_conversation (en-IN)</option>
+        <option value="chaitra_kn_conversation">chaitra_kn_conversation (kn-IN)</option>
+        <option value="simran_hi_sales">simran_hi_sales (hi-IN)</option>
+        <option value="kavitha_te_conversation">kavitha_te_conversation (te-IN)</option>
+        <option value="gokul_ta_narration">gokul_ta_narration (ta-IN)</option>
+      </select>
+
+      <label style="display:flex; gap:0.5rem; align-items:center; font-size:0.8rem; color:var(--muted);">
+        <input type="checkbox" id="handsFree" checked />
+        Auto-submit on 1.2s pause (VAD)
+      </label>
+
+      <div class="label" style="margin-top:auto;">API Key (.env)</div>
+      <div class="row">
+        <input type="password" id="apiKeyInput" placeholder="SARVAM_API_KEY" />
+        <button id="saveKeyBtn">Save</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;">
+        <span class="label" id="callState">Idle</span>
+        <div class="row">
+          <button id="startBtn" class="start">Start Call</button>
+          <button id="endBtn" class="stop" style="display:none;">End Call</button>
+        </div>
+      </div>
+
+      <div class="transcript" id="transcript"></div>
+
+      <div id="inputArea" style="display:none; flex-direction:column; gap:0.5rem;">
+        <div class="row">
+          <input type="text" id="replyInput" placeholder="Speak into microphone or type response..." />
+          <button id="sendBtn" class="primary">Send</button>
+        </div>
+        <div class="pills">
+          <button class="pill" data-text="I am looking for an apartment, not a plot">Objection: Apartment</button>
+          <button class="pill" data-text="My budget is only 20 Lakhs">Objection: Low Budget</button>
+          <button class="pill" data-text="I am busy on Sunday">Objection: Sunday Busy</button>
+          <button class="pill" data-text="Not interested, stop calling">Opt-Out: STOP</button>
+          <button class="pill" data-text="What is the weather today?">Off-Topic</button>
+        </div>
+      </div>
+
+      <div id="recordingBox" style="display:none; flex-direction:column; gap:0.5rem;">
+        <audio id="playback" controls style="width:100%;"></audio>
+        <a id="downloadAudio" style="color:#38bdf8; font-size:0.85rem;">Download Call Recording (.wav)</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="label">Extracted CRM Attributes</div>
+      <div class="attrs">
+        <div class="attr"><div class="attr-k">Property Type</div><div class="attr-v" id="aType">Pending</div></div>
+        <div class="attr"><div class="attr-k">Location</div><div class="attr-v" id="aLoc">Aerotropolis</div></div>
+        <div class="attr"><div class="attr-k">Budget</div><div class="attr-v" id="aBudget">Pending</div></div>
+        <div class="attr"><div class="attr-k">Purpose</div><div class="attr-v" id="aPurpose">Pending</div></div>
+        <div class="attr"><div class="attr-k">Timeline</div><div class="attr-v" id="aTime">Pending</div></div>
+        <div class="attr"><div class="attr-k">Visit Slot</div><div class="attr-v" id="aVisit">Pending</div></div>
+      </div>
+      <div class="attr"><div class="attr-k">Escalation</div><div class="attr-v" id="aEsc">None</div></div>
+    </section>
+  </main>
+
+  <script>
+    const LANGS = [
+      { code: 'en-IN', label: 'English', speaker: 'simran_en_sales' },
+      { code: 'kn-IN', label: 'Kannada', speaker: 'chaitra_kn_conversation' },
+      { code: 'hi-IN', label: 'Hindi', speaker: 'simran_hi_sales' },
+      { code: 'te-IN', label: 'Telugu', speaker: 'kavitha_te_conversation' },
+      { code: 'ta-IN', label: 'Tamil', speaker: 'gokul_ta_narration' }
+    ];
+
+    let lang = 'en-IN', script = null, stage = 0, state = { attributes: {}, clarifyAttempts: 0 };
+    let active = false, history = [], audioCtx = null, mic = null, dest = null, recorder = null, chunks = [], rec = null, silenceTimer = null;
+
+    const el = (id) => document.getElementById(id);
+
+    function renderLangs() {
+      const root = el('langList');
+      root.innerHTML = '';
+      LANGS.forEach(item => {
+        const b = document.createElement('button');
+        b.className = 'lang-item' + (item.code === lang ? ' active' : '');
+        b.innerHTML = `<span>${item.label}</span><span>${item.code}</span>`;
+        b.onclick = () => {
+          if (active) endCall();
+          lang = item.code;
+          el('speakerSelect').value = item.speaker;
+          renderLangs();
+          loadScript();
+        };
+        root.appendChild(b);
+      });
+    }
+
+    async function refreshStatus() {
+      const r = await fetch('/api/status').then(res => res.json());
+      el('statusBadge').textContent = r.configured ? `Sarvam Key: ${r.keyMasked}` : 'Sarvam Key Missing';
+    }
+
+    async function loadScript() {
+      script = await fetch(`/api/scripts?lang=${encodeURIComponent(lang)}`).then(r => r.json());
+    }
+
+    function addMsg(role, name, text) {
+      history.push({ role, name, text });
+      const d = document.createElement('div');
+      d.className = `msg ${role}`;
+      d.innerHTML = `<div class="msg-meta">${name}</div><div>${text}</div>`;
+      el('transcript').appendChild(d);
+      el('transcript').scrollTop = el('transcript').scrollHeight;
+    }
+
+    function playB64(b64) {
+      return new Promise((resolve, reject) => {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        audioCtx.decodeAudioData(bytes.buffer, (buf) => {
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          src.connect(dest);
+          src.connect(audioCtx.destination);
+          src.onended = resolve;
+          src.start(0);
+        }, reject);
+      });
+    }
+
+    function listen() {
+      el('callState').textContent = 'Listening...';
+      el('inputArea').style.display = 'flex';
+      el('replyInput').value = '';
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return;
+      if (rec) try { rec.stop(); } catch {}
+      rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = lang;
+      rec.onresult = (e) => {
+        let txt = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) txt += e.results[i][0].transcript;
+        if (!txt.trim()) return;
+        el('replyInput').value = txt.trim();
+        if (el('handsFree').checked) {
+          clearTimeout(silenceTimer);
+          silenceTimer = setTimeout(() => active && submitTurn(el('replyInput').value.trim()), 1200);
+        }
+      };
+      try { rec.start(); } catch {}
+    }
+
+    async function submitTurn(override) {
+      if (!active) return;
+      clearTimeout(silenceTimer);
+      if (rec) try { rec.stop(); } catch {}
+      const text = (override || el('replyInput').value || '').trim();
+      if (!text) return;
+
+      el('inputArea').style.display = 'none';
+      el('callState').textContent = 'Processing...';
+      addMsg('lead', 'Caller', text);
+
+      const res = await fetch('/api/process-turn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transcript: text,
+          currentStage: stage,
+          state,
+          language_code: lang,
+          speaker: el('speakerSelect').value,
+          history
+        })
+      }).then(r => r.json());
+
+      if (res.error) {
+        el('callState').textContent = res.error;
+        return;
+      }
+
+      stage = res.nextStage;
+      state.attributes = res.attributes || {};
+      state.clarifyAttempts = res.clarifyAttempts || 0;
+      const a = state.attributes;
+      if (a.propertyType) el('aType').textContent = a.propertyType;
+      if (a.locationPreference) el('aLoc').textContent = a.locationPreference;
+      if (a.budget) el('aBudget').textContent = a.budget;
+      if (a.purpose) el('aPurpose').textContent = a.purpose;
+      if (a.timeline) el('aTime').textContent = a.timeline;
+      if (a.visitReadiness) el('aVisit').textContent = a.visitReadiness;
+      if (a.escalation) el('aEsc').textContent = a.escalation;
+
+      el('callState').textContent = 'Agent speaking...';
+      addMsg('agent', 'Vayu Infra Agent', res.botReply);
+      if (res.audioBase64) await playB64(res.audioBase64);
+
+      if (res.endCall) endCall();
+      else listen();
+    }
+
+    el('startBtn').onclick = async () => {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      dest = audioCtx.createMediaStreamDestination();
+      audioCtx.createMediaStreamSource(mic).connect(dest);
+      chunks = [];
+      recorder = new MediaRecorder(dest.stream);
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.start(100);
+
+      active = true; stage = 0; history = []; state = { attributes: {}, clarifyAttempts: 0 };
+      el('transcript').innerHTML = '';
+      el('recordingBox').style.display = 'none';
+      el('startBtn').style.display = 'none';
+      el('endBtn').style.display = 'inline-block';
+
+      const opening = script.turns[0].agentText;
+      el('callState').textContent = 'Agent speaking...';
+      addMsg('agent', 'Vayu Infra Agent', opening);
+      const tts = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: opening, language_code: lang, speaker: el('speakerSelect').value })
+      }).then(r => r.json());
+      if (tts.audios && tts.audios[0]) await playB64(tts.audios[0]);
+      if (active) listen();
+    };
+
+    function endCall() {
+      if (!active) return;
+      active = false;
+      clearTimeout(silenceTimer);
+      if (rec) try { rec.stop(); } catch {}
+      el('inputArea').style.display = 'none';
+      el('startBtn').style.display = 'inline-block';
+      el('endBtn').style.display = 'none';
+      el('callState').textContent = 'Call ended';
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.stop();
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: 'audio/wav' });
+          const url = URL.createObjectURL(blob);
+          el('playback').src = url;
+          el('downloadAudio').href = url;
+          el('downloadAudio').download = `call_${lang}.wav`;
+          el('recordingBox').style.display = 'flex';
+        };
+      }
+      if (mic) mic.getTracks().forEach(t => t.stop());
+    }
+
+    el('endBtn').onclick = endCall;
+    el('sendBtn').onclick = () => submitTurn();
+    el('replyInput').onkeydown = (e) => { if (e.key === 'Enter') submitTurn(); };
+    document.querySelectorAll('.pill').forEach(p => p.onclick = () => active && submitTurn(p.dataset.text));
+    el('saveKeyBtn').onclick = async () => {
+      await fetch('/api/save-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: el('apiKeyInput').value })
+      });
+      el('apiKeyInput').value = '';
+      refreshStatus();
+    };
+
+    renderLangs();
+    refreshStatus();
+    loadScript();
+  </script>
+</body>
+</html>
